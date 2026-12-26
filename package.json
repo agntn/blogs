@@ -1,6 +1,6 @@
 {
   "name": "@agntn/blogs",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "Read posts, categories and tags from WordPress, Ghost, Blogger, Medium and Substack",
   "homepage": "https://github.com/agntn/blogs#readme",
   "bugs": "https://github.com/agntn/blogs/issues",
