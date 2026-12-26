@@ -23,6 +23,7 @@ catalogs:
     "@agntn/tools": 0.4.2
     "@modelcontextprotocol/server": 2.4.0
     entities: 8.1.0
+    saxes: 6.0.0
     undici: 8.12.3
   dev:
     "@agntn/ox": 0.2.0

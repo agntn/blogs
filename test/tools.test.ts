@@ -45,7 +45,32 @@ describe("blog tools", () => {
     await expect(call("blogs_categories", { ...site, provider: "blogger" })).rejects.toThrow(
       /blogger does not support categories/,
     );
+    for (const url of ["https://medium.com/@notes", "https://notes.substack.com/"]) {
+      await expect(call("blogs_categories", { url })).rejects.toThrow(
+        /does not support categories/,
+      );
+    }
     expect(requests).toEqual([]);
+  });
+
+  it("tells AI SDK callers what the Substack tag count actually covers", async () => {
+    const tag = { name: "Grammar", slug: "grammar", id: "one", hidden: false };
+    fixture({ posts: [{ slug: "verbs", postTags: [tag] }] });
+    const output = await blogsAiTools.blogs_tags.execute?.(
+      { url: "https://notes.substack.com" },
+      {
+        toolCallId: "read",
+        messages: [],
+        context: {},
+      },
+    );
+    expect(output).toMatchObject({
+      provider: "substack",
+      scope: "recent-posts",
+      total: 1,
+      items: [{ id: "one" }],
+    });
+    expect(output).toHaveProperty("text", expect.stringContaining("latest 20 posts"));
   });
 
   it("keeps page size and distinguishes a full last page from a full page with a successor", async () => {

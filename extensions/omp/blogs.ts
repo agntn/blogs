@@ -36,6 +36,12 @@ function describeCall(args: Readonly<Record<string, unknown>>): string {
   return parts.join(", ");
 }
 
+function scopeLabel(details: object): string {
+  if (!("scope" in details)) return "";
+  if (details.scope === "feed") return " in feed";
+  return details.scope === "recent-posts" ? " from recent posts" : "";
+}
+
 /**
  * @param result - Host result, possibly partial.
  * @returns {string[]} Counts and continuation without the post body.
@@ -45,7 +51,9 @@ function describeResult(result: OmpResultView): string[] {
   if (!details || typeof details !== "object") return [];
   if ("providers" in details && Array.isArray(details.providers))
     return [`${details.providers.length} providers`];
-  if ("items" in details && Array.isArray(details.items)) return [`${details.items.length} items`];
+  if ("items" in details && Array.isArray(details.items)) {
+    return [`${details.items.length} items${scopeLabel(details)}`];
+  }
   if ("nextOffset" in details && typeof details.nextOffset === "number")
     return [`nextOffset ${details.nextOffset}`];
   return [];

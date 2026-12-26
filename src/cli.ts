@@ -56,7 +56,8 @@ if (servesSource(argv)) {
     {
       name: "blogs",
       version,
-      description: "Read posts, categories and tags from WordPress, Ghost and Blogger",
+      description:
+        "Read posts, categories and tags from WordPress, Ghost, Blogger, Medium and Substack",
       tools: blogTools,
       mcp: true,
     },

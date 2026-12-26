@@ -102,6 +102,8 @@ function pageResult<T>(
   const { provider, items, page, perPage, nextPage, total } = details;
   const count = total === undefined ? `${items.length} items` : `${items.length} of ${total} items`;
   const lines = [`${sanitizeLine(provider)}: page ${page}, perPage ${perPage}, ${count}`];
+  if (details.scope === "feed") lines.push("Current RSS feed only, not the full archive.");
+  if (details.scope === "recent-posts") lines.push("Tags from the latest 20 posts only.");
   for (const item of items) lines.push(describe(item));
   if (nextPage === undefined)
     lines.push(`More pages unknown. Try page ${page + 1} with perPage ${perPage}.`);
@@ -200,6 +202,11 @@ export async function readPost(
     details.html === undefined
       ? "HTML unavailable."
       : `HTML (offset: ${offset}, ${next}):\n${sanitizeText(details.html)}`;
-  const text = `${sanitizeLine(source.name)}: ${describePost(post)}\n${body}`;
+  const scope = post.scope === "feed" ? "RSS feed copy. The article may be longer.\n" : "";
+  const preview =
+    html === undefined && post.scope === "feed" && post.excerpt
+      ? `\nExcerpt: ${sanitizeText(post.excerpt)}`
+      : "";
+  const text = `${sanitizeLine(source.name)}: ${describePost(post)}\n${scope}${body}${preview}`;
   return { content: [{ type: "text", text }], details };
 }

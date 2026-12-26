@@ -21,6 +21,8 @@ export interface PostSummary {
 }
 
 export interface Post extends PostSummary {
+  /** A feed copy can be shorter than the article at the public link. */
+  readonly scope?: "feed";
   /** Original, untrusted markup. Absent when the blog withholds the body. */
   readonly html?: string;
 }
@@ -29,6 +31,8 @@ export interface Page<T> {
   readonly items: readonly T[];
   readonly page: number;
   readonly perPage: number;
+  /** When set, total and nextPage describe this selection, not the blog's entire archive. */
+  readonly scope?: "feed" | "recent-posts";
   readonly total?: number;
   /** null means the end. Missing means the server did not report enough information. */
   readonly nextPage?: number | null;

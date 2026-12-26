@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import type { ExtensionRows } from "@oh-my-pi/pi-coding-agent";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import blogsExtension from "../extensions/omp/blogs.ts";
 import { ompTestTheme, ompToolContext, registerOmpExtension } from "./fixtures/omp-host.ts";
 import { loadPiExtension } from "./fixtures/pi-host.ts";
@@ -42,6 +42,25 @@ describe("blog extensions", () => {
     await expect(
       host.tool("blogs_post").execute("read", invalid, undefined, undefined, ompToolContext),
     ).rejects.toThrow(/limit/u);
+  });
+
+  it("marks the returned count as a feed count in the OMP preview", async () => {
+    const url = "https://notes.substack.com";
+    const xml = `<rss><channel><generator>Substack</generator><item>
+      <title>Notes</title><link>${url}/p/first</link></item></channel></rss>`;
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(new Response(xml, { headers: { "content-type": "application/xml" } })),
+    );
+    try {
+      const host = await registerOmpExtension(blogsExtension);
+      const tool = host.tool("blogs_posts");
+      const result = await tool.execute("read", { url }, undefined, undefined, ompToolContext);
+      expect(
+        rendered(tool.renderResult?.(result, { expanded: false, isPartial: false }, ompTestTheme)),
+      ).toContain("in feed");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("shows the requested page or HTML slice but hides URL credentials and query strings", async () => {

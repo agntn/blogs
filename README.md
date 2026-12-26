@@ -5,7 +5,7 @@
 [![license](https://npmx.dev/api/registry/badge/license/@agntn/blogs)](https://npmx.dev/package/@agntn/blogs)
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/agntn/blogs)
 
-Read posts, categories and tags from 4 blog providers. Start with the blog's URL.
+Read posts, categories and tags from WordPress, Ghost, Blogger, Medium and Substack. Start with the blog's URL.
 
 ## Why?
 
@@ -48,6 +48,10 @@ No key for this one. Want the Firefox post? Keep the blog URL and pass `22268` t
 ```sh
 blogs post https://wordpress.org/news/ 22268 --limit 100
 blogs posts https://wordpress.org/news/ --page 2 --per-page 2 --json
+blogs posts https://medium.com/@ev --per-page 2
+blogs tags https://medium.com/backchannel
+blogs posts https://on.substack.com
+blogs posts https://www.oneusefulthing.org --provider substack
 ```
 
 ### Commands
@@ -79,26 +83,30 @@ if (first) {
 console.log(nextPage);
 ```
 
-`nextPage` is `null` at the end. It's absent if the server doesn't tell us. Unlike the CLI, `post()` returns the whole available body. Treat HTML and excerpts as untrusted input. Never insert them directly into a page.
+`nextPage` is `null` at the end. It's absent if the server doesn't tell us. If `scope` is `feed` or `recent-posts`, `total` and `nextPage` describe that selection, not the full archive. Unlike the CLI, `post()` returns all available HTML. Treat HTML and excerpts as untrusted input. Never insert them directly into a page.
 
 See the [types](./src/core/types.ts) and [errors](./src/core/errors.ts).
 
 ## Providers
 
-| `--provider`    | Blog URL                                           | Categories | Tags   | Key             |
-| --------------- | -------------------------------------------------- | ---------- | ------ | --------------- |
-| `wordpress`     | WordPress installation, including its subdirectory | Yes        | Yes    | None            |
-| `wordpress-com` | WordPress.com site domain                          | Yes        | Yes    | None            |
-| `blogger`       | Blog with a public Blogger JSON feed               | No         | Labels | None            |
-| `ghost`         | Ghost site with a Content API integration          | No         | Yes    | Content API key |
+| `--provider`    | Blog URL                                                                                                                                 | Categories | Tags            | Key             |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------- | --------------- | --------------- |
+| `wordpress`     | WordPress installation, including its subdirectory                                                                                       | Yes        | Yes             | None            |
+| `wordpress-com` | WordPress.com site domain                                                                                                                | Yes        | Yes             | None            |
+| `blogger`       | Blog with a public Blogger JSON feed                                                                                                     | No         | Labels          | None            |
+| `ghost`         | Ghost site with a Content API integration                                                                                                | No         | Yes             | Content API key |
+| `medium`        | [Profile, publication or topic](https://help.medium.com/hc/en-us/articles/214874118-Using-RSS-feeds-of-profiles-publications-and-topics) | No         | Current feed    | None            |
+| `substack`      | [Publication](https://support.substack.com/hc/en-us/articles/360038239391-Is-there-an-RSS-feed-for-my-publication), not a reader profile | No         | Latest 20 posts | None            |
 
-Use the canonical public HTTPS address. Redirects and private addresses are blocked. Subdomains of `wordpress.com`, `blogspot.com` and `googleblog.com` select their own providers. Other sites default to `wordpress` unless they match `GHOST_URL`. For custom domains you can always specify `--provider`.
+Use the canonical public HTTPS address. Redirects and private addresses are blocked. The hostname selects the provider on WordPress.com, Blogspot, Google Blog, Medium and Substack. For custom domains, pass `--provider` or use `create("substack", { url })` with the appropriate provider name. Other sites default to `wordpress` unless they match `GHOST_URL`.
 
 ### Ghost
 
 Set `GHOST_URL` to the blog home and `GHOST_CONTENT_API_KEY` to its Content API key. Both the domain and the path must match. In library code you can pass `apiKey` directly to `create("ghost", { url, apiKey })`. Don't use an Admin API key.
 
 ### Limits
+
+Medium and Substack serve recent posts through RSS. Each call reads the current feed, so an ID can disappear as new posts arrive. A feed may include only an excerpt or a shorter version of the article. Substack's feed omits tags, so `tags()` reads public tag metadata from the latest 20 posts in its archive instead.
 
 Check `blog.capabilities()` before calling `categories()` or `tags()`. Blogger returns all labels together, then `blogs` pages them locally. Each request has a 15 second deadline and an 8 MiB response limit. Use `timeout` in milliseconds to change the deadline or pass `signal` to cancel a read.
 

@@ -25,10 +25,14 @@ export function integer(value: unknown): number {
   return value;
 }
 
-export function webUrl(value: unknown): string {
+export function webLink(value: unknown): URL {
   const url = URL.parse(string(value));
   if (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password) {
     throw new InvalidResponseError("Invalid web link in the blog response");
   }
-  return url.href;
+  return url;
+}
+
+export function webUrl(value: unknown): string {
+  return webLink(value).href;
 }

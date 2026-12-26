@@ -56,9 +56,11 @@ export function resolveProvider(url: string, preferred?: string): string {
     return preferred;
   }
   if (ghostSite(site)) return "ghost";
-  if (site.hostname.endsWith(".wordpress.com")) return "wordpress-com";
-  if (site.hostname.endsWith(".blogspot.com") || site.hostname.endsWith(".googleblog.com"))
-    return "blogger";
+  const { hostname } = site;
+  if (hostname.endsWith(".wordpress.com")) return "wordpress-com";
+  if (/\.(?:blogspot|googleblog)\.com$/u.test(hostname)) return "blogger";
+  if (/(?:^|\.)medium\.com$/u.test(hostname)) return "medium";
+  if (/(?:^|\.)substack\.com$/u.test(hostname)) return "substack";
   return "wordpress";
 }
 

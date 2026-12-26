@@ -1,7 +1,7 @@
 {
   "name": "@agntn/blogs",
   "version": "0.0.0",
-  "description": "Read posts, categories and tags from WordPress, Ghost and Blogger",
+  "description": "Read posts, categories and tags from WordPress, Ghost, Blogger, Medium and Substack",
   "homepage": "https://github.com/agntn/blogs#readme",
   "bugs": "https://github.com/agntn/blogs/issues",
   "license": "MIT",
@@ -53,6 +53,7 @@
     "@agntn/tools": "catalog:deps",
     "@modelcontextprotocol/server": "catalog:deps",
     "entities": "catalog:deps",
+    "saxes": "catalog:deps",
     "undici": "catalog:deps"
   },
   "devDependencies": {

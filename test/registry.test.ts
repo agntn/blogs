@@ -38,6 +38,16 @@ describe("provider selection", () => {
     expect(resolveProvider("https://en.blog.wordpress.com")).toBe("wordpress-com");
     expect(resolveProvider("https://example.blogspot.com")).toBe("blogger");
     expect(resolveProvider("https://example.googleblog.com")).toBe("blogger");
+    expect(resolveProvider("https://medium.com/@ev")).toBe("medium");
+    expect(resolveProvider("https://ev.medium.com/")).toBe("medium");
+    expect(resolveProvider("https://on.substack.com/")).toBe("substack");
+    expect(resolveProvider("https://medium.com.example.org/")).toBe("wordpress");
+    expect(resolveProvider("https://notsubstack.com/")).toBe("wordpress");
+    expect(resolveProvider("https://example.org", "medium")).toBe("medium");
+    expect(resolveProvider("https://example.org", "substack")).toBe("substack");
+    expect(resolveProvider("https://on.substack.com/", "wordpress")).toBe("wordpress");
+    vi.stubEnv("GHOST_URL", "https://author.medium.com/");
+    expect(resolveProvider("https://author.medium.com/")).toBe("ghost");
     expect(resolveProvider("https://notwordpress.com")).toBe("wordpress");
     expect(resolveProvider("https://blogspot.com.example.org")).toBe("wordpress");
     expect(resolveProvider("https://example.wordpress.com", "ghost")).toBe("ghost");

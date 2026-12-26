@@ -42,6 +42,40 @@ describe("blogs MCP server", () => {
     );
   });
 
+  it("follows a Medium ID through MCP without labeling the RSS preview as an article", async () => {
+    const url = "https://medium.com/@notes";
+    const xml = `<rss><channel><generator>Medium</generator><item>
+      <title>Field notes</title><link>${url}/notes-00abcde45678</link>
+      <description>Subscribers get the rest.</description>
+    </item></channel></rss>`;
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(new Response(xml, { headers: { "content-type": "text/xml" } })),
+    );
+    const client = await connect();
+    const page = await client.callTool({ name: "blogs_posts", arguments: { url } });
+    expect(page.structuredContent).toMatchObject({
+      provider: "medium",
+      scope: "feed",
+      nextPage: null,
+      items: [{ id: "00abcde45678" }],
+    });
+    expect(page.content).toHaveProperty("0.text", expect.stringContaining("Current RSS feed only"));
+    const detail = await client.callTool({
+      name: "blogs_post",
+      arguments: { url, id: "00abcde45678" },
+    });
+    expect(detail.structuredContent).toMatchObject({
+      scope: "feed",
+      nextOffset: null,
+      excerpt: "Subscribers get the rest.",
+    });
+    expect(detail.structuredContent).not.toHaveProperty("html");
+    expect(detail.content).toHaveProperty(
+      "0.text",
+      expect.stringContaining("Excerpt: Subscribers get the rest."),
+    );
+  });
+
   it("returns only the requested HTML slice in both response formats", async () => {
     const url = "https://example.org";
     vi.stubGlobal("fetch", () =>
