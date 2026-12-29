@@ -55,7 +55,7 @@ class Item {
 
   post(identify: FeedOptions["identify"]): Post {
     const url = webLink(this.#fields.get("link"));
-    const published = this.#fields.get("pubDate");
+    const published = this.#fields.get("pubDate") || this.#fields.get("atom:published");
     const updated = this.#fields.get("atom:updated");
     const excerpt = this.#fields.get("description");
     const html = this.#fields.get("content:encoded");
@@ -74,7 +74,7 @@ class Item {
 }
 
 const metadata =
-  /^(?:guid|title|link|pubDate|atom:updated|category|dc:creator|author|description)$/u;
+  /^(?:guid|title|link|pubDate|atom:published|atom:updated|category|dc:creator|author|description)$/u;
 
 export function parseRss(xml: string, options: FeedOptions): readonly Post[] {
   const parser = new SaxesParser({ xmlns: true, position: false });
