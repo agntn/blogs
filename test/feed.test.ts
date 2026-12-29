@@ -37,6 +37,26 @@ describe("RSS responses", () => {
     expect(await blog.post("tea")).not.toHaveProperty("html");
   });
 
+  it("uses Atom publication dates only when RSS leaves the date blank or absent", async () => {
+    const dates = `<a:published>2026-03-10T12:00:00+02:00</a:published>
+      <a:updated>2026-03-11T12:15:00Z</a:updated>`;
+    const xml = feed.replace("<item>", `<item xmlns:a="http://www.w3.org/2005/Atom">${dates}`);
+    serve(xml);
+    const expected = {
+      publishedAt: "2026-03-10T10:00:00.000Z",
+      updatedAt: "2026-03-11T12:15:00.000Z",
+    };
+    expect((await blog.posts()).items[0]).toMatchObject(expected);
+    expect(await blog.post("tea")).toMatchObject(expected);
+
+    serve(xml.replace(dates, `<pubDate> </pubDate>${dates}`));
+    expect(await blog.post("tea")).toMatchObject(expected);
+    serve(xml.replace(dates, `${dates}<pubDate>Mon, 09 Mar 2026 10:00:00 GMT</pubDate>`));
+    expect((await blog.post("tea")).publishedAt).toBe("2026-03-09T10:00:00.000Z");
+    serve(xml.replace("http://www.w3.org/2005/Atom", "https://example.org/other"));
+    expect(await blog.post("tea")).not.toHaveProperty("publishedAt");
+  });
+
   it("distinguishes an empty channel from an invalid response and handles a page beyond the feed", async () => {
     serve(start + end);
     expect(await blog.posts()).toMatchObject({
