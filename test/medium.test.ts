@@ -99,6 +99,20 @@ describe("Medium", () => {
     });
   });
 
+  it("reads a story whose GUID doubles as its only link", async () => {
+    respond(
+      feed
+        .replace("<link>https://ev.medium.com/notes-0126fa5c6ce8?source=rss</link>", "")
+        .replace('isPermaLink="false"', 'isPermaLink="true"'),
+    );
+    const blog = create("medium", { url });
+    expect(await blog.post("0126fa5c6ce8")).toMatchObject({
+      id: "0126fa5c6ce8",
+      url: "https://medium.com/p/0126fa5c6ce8",
+      html: "<p>A story.</p>",
+    });
+  });
+
   it("uses the article suffix without a GUID and never promotes a preview to HTML", async () => {
     respond();
     const blog = create("medium", { url });

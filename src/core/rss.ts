@@ -36,12 +36,17 @@ function timestamp(value: string): string {
   return new Date(date).toISOString();
 }
 
+function isPermalink(flag: string | undefined): boolean {
+  return flag === undefined || flag === "true";
+}
+
 class Item {
+  #guidIsPermalink = false;
   readonly #fields = new Map<string, string>();
   readonly #authors = new Set<string>();
   readonly #tags = new Set<string>();
 
-  add(name: string, text: string): void {
+  add(name: string, text: string, permalink: string | undefined): void {
     const value = name === "content:encoded" ? text : text.trim();
     if (name === "category") {
       if (value) this.#tags.add(value);
@@ -49,18 +54,20 @@ class Item {
       if (value) this.#authors.add(value);
     } else {
       if (this.#fields.has(name)) invalid();
+      if (name === "guid") this.#guidIsPermalink = isPermalink(permalink);
       this.#fields.set(name, value);
     }
   }
 
   post(identify: FeedOptions["identify"]): Post {
-    const url = webLink(this.#fields.get("link"));
+    const guid = this.#fields.get("guid");
+    const url = webLink(this.#fields.get("link") ?? (this.#guidIsPermalink ? guid : undefined));
     const published = this.#fields.get("pubDate") || this.#fields.get("atom:published");
     const updated = this.#fields.get("atom:updated");
     const excerpt = this.#fields.get("description");
     const html = this.#fields.get("content:encoded");
     return {
-      ...identify(this.#fields.get("guid"), url),
+      ...identify(guid, url),
       title: string(this.#fields.get("title")),
       url: url.href,
       authors: [...this.#authors],
@@ -127,12 +134,12 @@ export function parseRss(xml: string, options: FeedOptions): readonly Post[] {
   });
   parser.on("text", append);
   parser.on("cdata", append);
-  parser.on("closetag", () => {
+  parser.on("closetag", ({ attributes }) => {
     if (field) {
       if (field === "generator" && value.trim().toLowerCase() !== options.provider) {
         throw new InvalidResponseError(`The RSS feed does not match ${options.provider}.`);
       }
-      item?.add(field, value);
+      item?.add(field, value, attributes["isPermaLink"]?.value);
       field = "";
       value = "";
     }
