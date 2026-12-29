@@ -37,6 +37,29 @@ describe("RSS responses", () => {
     expect(await blog.post("tea")).not.toHaveProperty("html");
   });
 
+  it("uses a GUID permalink only when the item has no link", async () => {
+    const url = "https://notes.substack.com/p/tea";
+    const tea = `<item><title>Tea</title><guid>${url}</guid></item>`;
+    const coffee = `<item><title>Coffee</title><guid>https://notes.substack.com/p/espresso</guid>
+      <link>https://notes.substack.com/p/coffee</link></item>`;
+    serve(start + tea + coffee + end);
+    expect((await blog.posts()).items).toMatchObject([
+      { id: "tea", url },
+      { id: "coffee", url: "https://notes.substack.com/p/coffee" },
+    ]);
+    expect(await blog.post("tea")).toMatchObject({ slug: "tea", url });
+  });
+
+  it.each([
+    '<guid isPermaLink="false">https://notes.substack.com/p/tea</guid>',
+    '<guid isPermaLink="maybe">https://notes.substack.com/p/tea</guid>',
+    "<guid>javascript:alert(1)</guid>",
+    "<guid>https://notes.substack.com/p/tea</guid><link>not a URL</link>",
+  ])("rejects unusable RSS links rather than guessing (case %#)", async (fields) => {
+    serve(`${start}<item><title>Tea</title>${fields}</item>${end}`);
+    await expect(blog.posts()).rejects.toThrow(InvalidResponseError);
+  });
+
   it("uses Atom publication dates only when RSS leaves the date blank or absent", async () => {
     const dates = `<a:published>2026-03-10T12:00:00+02:00</a:published>
       <a:updated>2026-03-11T12:15:00Z</a:updated>`;
