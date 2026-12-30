@@ -1,7 +1,16 @@
+import { cpSync, globSync, mkdtempDisposableSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  DefaultPackageManager,
+  loadSkills,
+  SettingsManager,
+} from "@earendil-works/pi-coding-agent";
 import type { ExtensionRows } from "@oh-my-pi/pi-coding-agent";
 import { describe, expect, it, vi } from "vite-plus/test";
 import blogsExtension from "../extensions/omp/blogs.ts";
+import manifest from "../package.json" with { type: "json" };
 import { ompTestTheme, ompToolContext, registerOmpExtension } from "./fixtures/omp-host.ts";
 import { loadPiExtension } from "./fixtures/pi-host.ts";
 
@@ -20,6 +29,34 @@ function rendered(rows: unknown): string {
 }
 
 describe("blog extensions", () => {
+  it("loads the blog skills in Pi from the files shipped with the package", async () => {
+    using pkg = mkdtempDisposableSync(join(tmpdir(), "blogs-"));
+    const root = new URL("../", import.meta.url);
+    for (const entry of globSync(["package.json", ...manifest.files], { cwd: root })) {
+      cpSync(new URL(entry, root), join(pkg.path, entry), { recursive: true });
+    }
+
+    const manager = new DefaultPackageManager({
+      cwd: pkg.path,
+      agentDir: join(pkg.path, ".pi"),
+      settingsManager: SettingsManager.inMemory(),
+    });
+    const { skills } = await manager.resolveExtensionSources([pkg.path]);
+    const loaded = loadSkills({
+      cwd: pkg.path,
+      agentDir: join(pkg.path, ".pi"),
+      skillPaths: skills.filter((skill) => skill.enabled).map((skill) => skill.path),
+      includeDefaults: false,
+    });
+    expect(loaded.diagnostics).toEqual([]);
+    expect(loaded.skills.map((skill) => skill.name).sort()).toEqual([
+      "blogs-find",
+      "blogs-library",
+      "blogs-read",
+      "blogs-tags",
+    ]);
+  });
+
   it("runs discovery in Pi and throws on invalid arguments", async () => {
     const host = await loadPiExtension(extensionPath);
     const response = await host
