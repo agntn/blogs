@@ -129,6 +129,15 @@ For an MCP client, use this server entry:
 
 The AI SDK entry exports `blogsAiTools` from `@agntn/blogs/ai`. All four integrations use `blogs_providers`, `blogs_posts`, `blogs_post`, `blogs_categories` and `blogs_tags`.
 
+Just the headlines? Pick `blogs_posts` from `blogTools` before passing it to your adapter. Here's how to do that with `@agntn/tools` and the AI SDK, without starting an MCP server:
+
+```ts
+import { blogTools } from "@agntn/blogs/tools";
+import { toAiTools } from "@agntn/tools/ai";
+
+const tools = toAiTools(blogTools.filter((tool) => tool.name === "blogs_posts"));
+```
+
 ## What this does not do
 
 `blogs` reads published content. It doesn't publish drafts, edit posts or retrieve subscriber-only articles. If you have an article URL rather than a blog API, try [@agntn/web](https://github.com/agntn/web).
