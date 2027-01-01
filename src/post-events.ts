@@ -28,28 +28,25 @@ function digest(value: string): string {
 }
 
 function restore(cursor: string | null, scope: string) {
-  if (!cursor || cursor.length > 7000) return undefined;
+  if (!cursor || cursor.length > 22 + windowSize * 92) return undefined;
   const [prefix, ...rows] = cursor.split(",");
   if (prefix !== scope || rows.length > windowSize) return undefined;
   const previous = new Map<string, string>();
   for (const row of rows) {
-    if (!/^[\w-]{22}:(?:[\w-]{22})?:(?:[\w-]{22})?$/u.test(row)) return undefined;
+    if (!/^[\w-]{22}(?::(?:[\w-]{22})?){3}$/u.test(row)) return undefined;
     previous.set(row.slice(0, 22), row.slice(23));
   }
   return previous;
 }
 
-function revision(post: Post) {
+function revision(post: Post, before: string | undefined) {
+  const [lastDate, lastBody, lastEdit] = (before ?? "::").split(":");
   const time = Date.parse(post.updatedAt ?? "");
-  const date = Number.isFinite(time) ? digest(String(time)) : "";
-  const body = post.html ? digest(post.html) : "";
-  return `${date}:${body}`;
-}
-
-function edited(before: string, after: string) {
-  const [oldDate, oldBody] = before.split(":");
-  const [date, body] = after.split(":");
-  return (oldDate && date && oldDate !== date) || (oldBody && body && oldBody !== body);
+  const date = Number.isFinite(time) ? digest(String(time)) : lastDate;
+  const body = post.html === undefined ? lastBody : digest(post.html);
+  const changed = (lastDate && lastDate !== date) || (lastBody && lastBody !== body);
+  const edit = changed ? digest(`${lastEdit}:${date}:${body}`) : lastEdit;
+  return { value: `${date}:${body}:${edit}`, changed: edit !== lastEdit };
 }
 
 function occurrence(post: Post, eventId: string) {
@@ -65,7 +62,7 @@ function changes(snapshot: Snapshot, context: EventCheckContext) {
   const previous = restore(context.cursor, scope);
   const current = new Map(posts.map((post) => [digest(post.id), post]));
   const gap = previous && previous.size > 0 && !previous.keys().some((id) => current.has(id));
-  const truncated = context.cursor !== null && (!previous || gap);
+  const truncated = Boolean(context.cursor) && (!previous || gap);
   return { ...collect(snapshot, { current, previous, limit: context.maxEvents }), truncated };
 }
 
@@ -81,17 +78,17 @@ function collect({ scope, kind }: Snapshot, { current, previous, limit }: Window
   let hasMore = false;
   for (const [id, post] of current) {
     const before = previous?.get(id);
-    const after = kind === "updated" ? revision(post) : ":";
-    const changed = before === undefined ? kind === "published" : edited(before, after);
+    const { value, changed } =
+      kind === "updated" ? revision(post, before) : { value: "::", changed: before === undefined };
     if (previous && changed) {
       if (events.length === limit) {
         hasMore = true;
         if (before !== undefined) next.set(id, before);
         continue;
       }
-      events.push(occurrence(post, digest(`${scope}:${id}:${after}`)));
+      events.push(occurrence(post, digest(`${scope}:${id}:${value}`)));
     }
-    next.set(id, after);
+    next.set(id, value);
   }
   const cursor = [scope, ...Array.from(next, ([id, value]) => `${id}:${value}`)].join(",");
   return { events, cursor, hasMore };

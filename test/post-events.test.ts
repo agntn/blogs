@@ -89,6 +89,80 @@ it("delivers tied publications and an older edit by poll and push, ignoring a mo
   ]);
 });
 
+it("keeps comparable RSS bodies across previews and distinguishes repeated edits", async () => {
+  const site = { url: "https://medium.com/@notes" };
+  let body: string | undefined = "A";
+  vi.stubGlobal("fetch", () => {
+    const content =
+      body === undefined
+        ? "<description>Preview</description>"
+        : `<content:encoded>${body}</content:encoded>`;
+    return Promise.resolve(
+      new Response(
+        `<rss xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><generator>Medium</generator><item><title>Notes</title><link>${site.url}/notes-00abcde45678</link>${content}</item></channel></rss>`,
+        { headers: { "content-type": "text/xml" } },
+      ),
+    );
+  });
+  const events = await connect();
+  const options = { name: updated, arguments: site, delivery: "poll" } as const;
+  const initial = await events.subscribe(options);
+  const baseline = initial.cursor;
+  await initial.cancel();
+  body = undefined;
+  const preview = await events.subscribe({ ...options, cursor: baseline });
+  expect(preview.cursor).toBe(baseline);
+  await preview.cancel();
+  let cursor = baseline;
+  const ids = new Set<string>();
+  for (const text of ["B", "", "B", "A", "B"]) {
+    body = text;
+    const subscription = await events.subscribe({ ...options, cursor });
+    const stream = subscription[Symbol.asyncIterator]();
+    const event = await stream.next();
+    if (event.done) throw new Error("Missing edit");
+    ids.add(event.value.eventId);
+    const pending = stream.next();
+    cursor = subscription.cursor;
+    await subscription.cancel();
+    await pending;
+  }
+  expect(ids.size).toBe(5);
+});
+
+it("reports a gap only after the whole bookmarked feed rolls out", async () => {
+  const site = { url: "https://medium.com/@notes" };
+  let ids = [2, 1];
+  vi.stubGlobal("fetch", () => {
+    const entries = ids.map(
+      (id) => `<item><title>Notes</title><link>${site.url}/notes-00abcde4567${id}</link></item>`,
+    );
+    return Promise.resolve(
+      new Response(
+        `<rss><channel><generator>Medium</generator>${entries.join("")}</channel></rss>`,
+        { headers: { "content-type": "text/xml" } },
+      ),
+    );
+  });
+  const events = await connect();
+  const onGap = vi.fn();
+  const options = { name: published, arguments: site, delivery: "poll", onGap } as const;
+  const start = await events.subscribe({ ...options, cursor: "" });
+  const cursor = start.cursor;
+  await start.cancel();
+  ids = [3, 2];
+  const next = await events.subscribe({ ...options, cursor });
+  expect(await next[Symbol.asyncIterator]().next()).toMatchObject({
+    value: { data: { id: "00abcde45673" } },
+  });
+  await next.cancel();
+  expect(onGap).not.toHaveBeenCalled();
+  ids = [4, 3];
+  const lost = await events.subscribe({ ...options, cursor });
+  expect(onGap).toHaveBeenCalledOnce();
+  await lost.cancel();
+});
+
 it.each(["poll", "push"] as const)(
   "resumes RSS by %s without mistaking previews for edits and reports a lost window",
   async (delivery) => {

@@ -12,7 +12,6 @@ export const site = {
       description:
         "Name from blogs_providers. Specify it for custom domains. Unrecognized hosts default to wordpress.",
       pattern: "^[a-z][a-z0-9-]*$",
-      maxLength: 64,
     }),
   ),
 };
