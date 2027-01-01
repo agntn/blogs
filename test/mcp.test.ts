@@ -1,3 +1,7 @@
+import { execFileSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempDisposableSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { createMcpServer } from "../src/mcp.ts";
@@ -18,6 +22,32 @@ afterEach(() => {
 });
 
 describe("blogs MCP server", () => {
+  it("ships the same tools for hosts that register only a subset", async () => {
+    using temp = mkdtempDisposableSync(join(tmpdir(), "blogs-tools-"));
+    const archive = execFileSync(
+      "npm",
+      ["pack", "--offline", "--ignore-scripts", "--silent", "--pack-destination", temp.path],
+      { encoding: "utf8" },
+    ).trim();
+    const app = join(temp.path, "app");
+    const pkg = join(app, "node_modules", "@agntn", "blogs");
+    mkdirSync(pkg, { recursive: true });
+    execFileSync("tar", ["-xzf", join(temp.path, archive), "--strip-components=1", "-C", pkg]);
+    symlinkSync(join(process.cwd(), "node_modules"), join(temp.path, "node_modules"), "dir");
+    const consumer = join(app, "consumer.mts");
+    copyFileSync(new URL("./fixtures/tools-consumer.ts", import.meta.url), consumer);
+
+    const output = execFileSync(process.execPath, [consumer], { encoding: "utf8" });
+    const client = await connect();
+    const { tools } = await client.listTools();
+    const report: unknown = JSON.parse(output);
+    expect(report).toMatchObject({
+      names: tools.map(({ name }) => name).sort(),
+      selected: ["blogs_providers"],
+    });
+    expect(report).toHaveProperty("result.text", expect.stringContaining("wordpress-com"));
+  }, 30_000);
+
   it("advertises read-only tools and answers discovery without a site", async () => {
     const client = await connect();
     const { tools } = await client.listTools();
