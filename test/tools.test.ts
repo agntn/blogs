@@ -91,6 +91,26 @@ describe("blog tools", () => {
     expect(resultText(last)).toContain("End of list.");
   });
 
+  it("shows a distinct update date in both the list and the post", async () => {
+    const dated = { ...post, date_gmt: "2026-03-10T09:10:11", modified_gmt: "2026-03-11T19:20:21" };
+    const dates = "(2026-03-10T09:10:11Z) (updated 2026-03-11T19:20:21Z)";
+    fixture([dated]);
+    expect(resultText(await call("blogs_posts", site))).toContain(dates);
+    fixture(dated);
+    expect(resultText(await call("blogs_post", request))).toContain(dates);
+  });
+
+  it("labels an update without a publication date and skips duplicate timestamps", async () => {
+    const stamp = "2026-03-11T19:20:21";
+    fixture([
+      { ...post, modified_gmt: stamp },
+      { ...post, id: 22, date_gmt: stamp, modified_gmt: stamp },
+    ]);
+    const text = resultText(await call("blogs_posts", site));
+    expect(text).toContain(`21: Tea & coffee (updated ${stamp}Z)\n`);
+    expect(text).toContain(`22: Tea & coffee (${stamp}Z)\n`);
+  });
+
   it.each(["categories", "tags"])("routes %s to the corresponding taxonomy", async (operation) => {
     const requests = fixture([
       { id: 6, name: "Tea", slug: "tea", count: 0, link: `${site.url}/tea` },
