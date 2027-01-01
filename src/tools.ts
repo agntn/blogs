@@ -1,24 +1,8 @@
 import { defineTool, lazy, Type, type ToolDefinition } from "@agntn/tools";
-import { DEFAULT_LIMIT, MAX_LIMIT } from "./tool-contract.ts";
+import { DEFAULT_LIMIT, MAX_LIMIT, site } from "./tool-contract.ts";
 
 const loadOperations = /* @__PURE__ */ lazy(() => import("./tool-operations.ts"));
 const closed = { additionalProperties: false };
-const site = {
-  url: Type.String({
-    description:
-      "HTTPS blog home, Medium profile, publication or topic, or Substack publication. Omit query and fragment.",
-    minLength: 1,
-    maxLength: 2048,
-  }),
-  provider: Type.Optional(
-    Type.String({
-      description:
-        "Name from blogs_providers. Specify it for custom domains. Unrecognized hosts default to wordpress.",
-      pattern: "^[a-z][a-z0-9-]*$",
-      maxLength: 64,
-    }),
-  ),
-};
 const list = Type.Object(
   {
     ...site,

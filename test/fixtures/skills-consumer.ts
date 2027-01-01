@@ -3,6 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createMcpServer } from "@agntn/blogs/mcp";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
+import { EventsClientExtension } from "@modelcontextprotocol/client/ext/events";
 import { SkillsClient } from "@modelcontextprotocol/client/ext/skills";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
@@ -17,9 +18,22 @@ const server = createMcpServer();
 await server.connect(writer);
 try {
   for (const transport of [reader, stdio]) {
-    const client = new Client({ name: "blogs-consumer", version: "1" });
+    const events = new EventsClientExtension();
+    const client = new Client(
+      { name: "blogs-consumer", version: "1" },
+      transport === stdio
+        ? { versionNegotiation: { mode: { pin: "2026-07-28" } }, extensions: [events] }
+        : { versionNegotiation: { mode: "legacy" } },
+    );
     try {
       await client.connect(transport);
+      if (transport === stdio) {
+        const list = await events.list();
+        assert.deepEqual(list.events.map(({ name }) => name).sort(), [
+          "blogs.post.published",
+          "blogs.post.updated",
+        ]);
+      }
       const catalog = new SkillsClient(client);
       const { skills } = await catalog.list();
       assert.deepEqual(skills.map(({ frontmatter }) => frontmatter.name).sort(), names);

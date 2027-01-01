@@ -60,9 +60,13 @@ export abstract class FeedProvider implements BlogProvider {
     });
   }
 
-  async posts(options?: ListOptions): Promise<Page<PostSummary>> {
+  posts(options?: ListOptions): Promise<Page<PostSummary>> {
+    return this.feedPage(options, false);
+  }
+
+  async feedPage(options: ListOptions | undefined, includeHtml: boolean): Promise<Page<Post>> {
     const paging = pagination(options);
-    const posts = await this.feed(options?.signal);
+    const posts = await this.feed(options?.signal, includeHtml);
     return recentPage(posts, { ...paging, scope: "feed" });
   }
 

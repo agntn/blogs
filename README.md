@@ -127,6 +127,10 @@ For an MCP client, use this server entry:
 }
 ```
 
+With MCP Events, subscribe to `blogs.post.published` or `blogs.post.updated` with the same `url` and optional `provider` as `blogs_posts`. The first check bookmarks up to 100 posts from the latest page or the current RSS feed. Each event gives you `id`, `title`, `url` and, when available, `publishedAt` and `updatedAt`. Pass `id` to `blogs_post` when you want the article.
+
+A pinned post can sit at the top for years. Moving it doesn't count as an edit. The server compares update dates or RSS bodies, never excerpts. Save the cursor to resume. If none of the bookmarked posts remain, the server reports a gap. Changes between checks or outside that window can go unnoticed.
+
 The AI SDK entry exports `blogsAiTools` from `@agntn/blogs/ai`. All four integrations use `blogs_providers`, `blogs_posts`, `blogs_post`, `blogs_categories` and `blogs_tags`.
 
 Just the headlines? Pick `blogs_posts` from `blogTools` before passing it to your adapter. Here's how to do that with `@agntn/tools` and the AI SDK, without starting an MCP server:
