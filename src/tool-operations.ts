@@ -75,7 +75,11 @@ export function listProviders(): ToolResult<{ readonly providers: readonly Provi
 function describePost(post: PostSummary): string {
   const authors = post.authors.length ? ` by ${post.authors.map(sanitizeLine).join(", ")}` : "";
   const date = post.publishedAt ? ` (${sanitizeLine(post.publishedAt)})` : "";
-  return `${sanitizeLine(post.id)}: ${sanitizeLine(post.title)}${authors}${date}\n  ${sanitizeLine(post.url)}`;
+  const update =
+    post.updatedAt && post.updatedAt !== post.publishedAt
+      ? ` (updated ${sanitizeLine(post.updatedAt)})`
+      : "";
+  return `${sanitizeLine(post.id)}: ${sanitizeLine(post.title)}${authors}${date}${update}\n  ${sanitizeLine(post.url)}`;
 }
 
 /**
