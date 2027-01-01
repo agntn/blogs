@@ -3,6 +3,7 @@ import { copyFileSync, mkdirSync, mkdtempDisposableSync, symlinkSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
+import { SkillsClient } from "@modelcontextprotocol/client/ext/skills";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { createMcpServer } from "../src/mcp.ts";
 
@@ -22,7 +23,7 @@ afterEach(() => {
 });
 
 describe("blogs MCP server", () => {
-  it("ships the same tools for hosts that register only a subset", async () => {
+  it("ships the blog skills and lets hosts register a subset of tools", async () => {
     using temp = mkdtempDisposableSync(join(tmpdir(), "blogs-tools-"));
     const archive = execFileSync(
       "npm",
@@ -37,6 +38,10 @@ describe("blogs MCP server", () => {
     const consumer = join(app, "consumer.mts");
     copyFileSync(new URL("./fixtures/tools-consumer.ts", import.meta.url), consumer);
 
+    const skills = join(app, "skills.mts");
+    copyFileSync(new URL("./fixtures/skills-consumer.ts", import.meta.url), skills);
+    execFileSync(process.execPath, [skills], { cwd: app });
+
     const output = execFileSync(process.execPath, [consumer], { encoding: "utf8" });
     const client = await connect();
     const { tools } = await client.listTools();
@@ -47,6 +52,19 @@ describe("blogs MCP server", () => {
     });
     expect(report).toHaveProperty("result.text", expect.stringContaining("wordpress-com"));
   }, 30_000);
+
+  it("distinguishes finding posts from reading one without contacting a blog", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const catalog = new SkillsClient(await connect());
+    const { skills } = await catalog.list();
+    const descriptions = new Map(
+      skills.map(({ frontmatter }) => [frontmatter.name, frontmatter.description]),
+    );
+    expect(descriptions.get("blogs-find")).toContain("Find published posts");
+    expect(descriptions.get("blogs-read")).toContain("Read one published blog post");
+    expect(fetch).not.toHaveBeenCalled();
+  });
 
   it("advertises read-only tools and answers discovery without a site", async () => {
     const client = await connect();

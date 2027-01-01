@@ -1,9 +1,12 @@
+import { dirname } from "node:path";
 import { createMcpServer as createToolServer } from "@agntn/tools/mcp";
+import { loadPackageSkills } from "@agntn/tools/skills";
 import type { Server } from "@modelcontextprotocol/server";
 import { sourceChangeCheck } from "./source-change.ts";
 import { blogTools } from "./tools.ts";
 import { version } from "./version.ts";
 
+const extensions = await loadPackageSkills(dirname(import.meta.dirname));
 const restart = "src/ changed under this server, restart it to load the new code";
 
 /** Counted from the process start, so a pull during startup counts too. */
@@ -17,9 +20,8 @@ const changed = import.meta.url.endsWith(".ts")
  * @returns {Server} Unconnected MCP server.
  */
 export function createMcpServer(): Server {
-  const info = { name: "blogs", version };
-  if (!changed) return createToolServer(info, blogTools);
-  return createToolServer(info, blogTools, {
-    refuse: () => (changed() ? restart : undefined),
-  });
+  return createToolServer({ name: "blogs", version }, blogTools, {
+    extensions,
+    refuse: () => (changed?.() ? restart : undefined),
+  }).server;
 }

@@ -24,13 +24,10 @@ function isMcpModule(value: unknown): value is { createMcpServer: typeof createM
 /**
  * A checkout serves the live source with its restart guard, so a change needs no `pnpm build`.
  * Node never strips types under `node_modules`; `BLOGS_DIST=1` keeps the bundle for tests.
- * @param argv - Every argument after the bin.
- * @returns {boolean} Whether the line is a bare `mcp` and the source is there to serve.
+ * @returns {boolean} Whether Node can load the checkout's TypeScript.
  */
-function servesSource(argv: readonly string[]): boolean {
+function servesSource(): boolean {
   return (
-    argv.length === 1 &&
-    argv[0] === "mcp" &&
     process.env["BLOGS_DIST"] !== "1" &&
     !sourceMcpPath.includes(`${sep}node_modules${sep}`) &&
     existsSync(sourceMcpPath)
@@ -38,19 +35,20 @@ function servesSource(argv: readonly string[]): boolean {
 }
 
 /**
- * Serves `src/mcp.ts` over stdio. The URL is built at runtime, so the bundler leaves `src` out.
+ * Keep the checkout import dynamic so the bundle ships without `src/`.
  * @returns {Promise<void>} Once the server listens.
  */
-async function serveSource(): Promise<void> {
-  const module: unknown = await import(sourceMcp.href);
-  if (!isMcpModule(module)) throw new TypeError(`${sourceMcpPath} has no createMcpServer`);
+async function serveMcp(): Promise<void> {
+  const entry = servesSource() ? sourceMcp : new URL("../dist/mcp.mjs", import.meta.url);
+  const module: unknown = await import(entry.href);
+  if (!isMcpModule(module)) throw new TypeError(`${entry.href} has no createMcpServer`);
   const { serveStdio } = await import("@agntn/tools/stdio");
   serveStdio(() => module.createMcpServer());
 }
 
 const argv = process.argv.slice(2);
-if (servesSource(argv)) {
-  await serveSource();
+if (argv.length === 1 && argv[0] === "mcp") {
+  await serveMcp();
 } else {
   await runCli(
     {
